@@ -1,0 +1,1450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AdaptIQ — Your Mind, Mapped and Grown</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root{
+  --bg:#080B14;
+  --bg-soft:#0D1220;
+  --surface:#121729;
+  --surface-2:#182038;
+  --line:rgba(150,166,255,.14);
+  --line-soft:rgba(150,166,255,.08);
+  --ink:#EEF2FF;
+  --muted:#8B94B8;
+  --dim:#5C6690;
+  --violet:#8B5CF6;
+  --violet-soft:#A78BFA;
+  --cyan:#22D3EE;
+  --gold:#FBBF24;
+  --green:#34D399;
+  --coral:#FB7185;
+  --grad:linear-gradient(135deg,#8B5CF6 0%,#5B8DEF 55%,#22D3EE 100%);
+  --grad-warm:linear-gradient(135deg,#FBBF24,#FB7185);
+  --radius:18px;
+  --shadow:0 20px 60px -20px rgba(139,92,246,.35);
+  --dur:.3s;
+  --font-display:'Space Grotesk',sans-serif;
+  --font-body:'Inter',sans-serif;
+  --font-mono:'JetBrains Mono',monospace;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  font-family:var(--font-body);
+  background:var(--bg);
+  color:var(--ink);
+  -webkit-font-smoothing:antialiased;
+  min-height:100vh;
+  overflow-x:hidden;
+}
+h1,h2,h3,h4{font-family:var(--font-display);font-weight:700;letter-spacing:-.01em;margin:0;color:#fff;}
+p{margin:0;line-height:1.6;color:var(--muted);}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit;}
+a{color:inherit;text-decoration:none;}
+.hidden{display:none !important;}
+::selection{background:rgba(139,92,246,.35);}
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-thumb{background:var(--surface-2);border-radius:8px;}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.001s !important;transition-duration:.001s !important;}}
+ 
+#app{min-height:100vh;display:flex;flex-direction:column;position:relative;}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px;position:relative;z-index:2;}
+ 
+/* ---------- ambient bg canvas (constellation) ---------- */
+#bgCanvas{position:fixed;inset:0;z-index:0;opacity:.55;pointer-events:none;}
+.bg-fade{position:fixed;inset:0;z-index:1;background:radial-gradient(ellipse at 50% -10%, rgba(139,92,246,.16), transparent 55%), var(--bg);pointer-events:none;opacity:.001;}
+#app::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 60% 40% at 50% 0%, rgba(139,92,246,.14), transparent 60%);z-index:0;pointer-events:none;}
+ 
+/* ---------- navbar ---------- */
+.nav{position:sticky;top:0;z-index:40;background:rgba(8,11,20,.72);backdrop-filter:blur(16px);border-bottom:1px solid var(--line);}
+.nav-inner{max-width:1180px;margin:0 auto;padding:13px 28px;display:flex;align-items:center;gap:16px;position:relative;z-index:2;}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-family:var(--font-display);font-size:19px;cursor:pointer;color:#fff;}
+.brand .mark{width:32px;height:32px;border-radius:10px;background:var(--grad);display:flex;align-items:center;justify-content:center;color:#0A0E1A;font-size:14px;font-weight:800;box-shadow:0 0 22px rgba(139,92,246,.55);}
+.nav-links{display:flex;gap:3px;margin-left:6px;flex:1;}
+.nav-links button{padding:9px 14px;border-radius:10px;background:transparent;font-size:14px;font-weight:600;color:var(--muted);transition:background var(--dur),color var(--dur);}
+.nav-links button.active,.nav-links button:hover{background:var(--surface);color:#fff;}
+.nav-right{display:flex;align-items:center;gap:9px;}
+ 
+.goal-ring{width:34px;height:34px;border-radius:50%;position:relative;display:flex;align-items:center;justify-content:center;cursor:default;flex:none;}
+.goal-ring svg{position:absolute;inset:0;transform:rotate(-90deg);}
+.goal-ring .gval{font-size:10px;font-weight:800;color:var(--gold);font-family:var(--font-mono);}
+ 
+.conn-pill{display:flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid var(--line);background:var(--surface);position:relative;cursor:pointer;color:var(--muted);}
+.conn-dot{width:7px;height:7px;border-radius:50%;background:var(--green);flex:none;position:relative;}
+.conn-dot::after{content:'';position:absolute;inset:-4px;border-radius:50%;border:1.5px solid var(--green);opacity:.6;animation:pulse 1.8s infinite;}
+@keyframes pulse{0%{transform:scale(.6);opacity:.8}100%{transform:scale(2.1);opacity:0}}
+.conn-pill.slow .conn-dot,.conn-pill.slow .conn-dot::after{background:var(--gold);border-color:var(--gold);}
+.conn-pill.offline .conn-dot,.conn-pill.offline .conn-dot::after{background:var(--coral);border-color:var(--coral);}
+.conn-menu{position:absolute;top:calc(100% + 8px);right:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:10px;width:250px;display:none;z-index:60;}
+.conn-menu.open{display:block;}
+.conn-menu p.lbl{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin:4px 8px 6px;font-weight:800;}
+.conn-menu button{display:flex;width:100%;align-items:center;gap:8px;padding:9px 8px;border-radius:9px;font-size:13px;font-weight:600;background:transparent;text-align:left;color:var(--ink);}
+.conn-menu button:hover{background:var(--surface-2);}
+.badge-sync{background:var(--coral);color:#fff;font-size:10px;font-weight:800;border-radius:999px;padding:1px 6px;margin-left:auto;}
+ 
+.btn{padding:12px 22px;border-radius:12px;font-weight:700;font-size:14px;transition:transform var(--dur),box-shadow var(--dur),opacity var(--dur);}
+.btn-primary{background:var(--grad);color:#0A0E1A;box-shadow:0 10px 26px -8px rgba(139,92,246,.6);}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 14px 30px -8px rgba(139,92,246,.75);}
+.btn-ghost{background:var(--surface);border:1px solid var(--line);color:var(--ink);}
+.btn-ghost:hover{border-color:var(--violet-soft);}
+.btn-sm{padding:8px 14px;font-size:12.5px;border-radius:9px;}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none !important;}
+ 
+.net-banner{max-width:1180px;margin:12px auto 0;padding:0 28px;position:relative;z-index:2;}
+.net-banner-inner{border-radius:14px;padding:12px 16px;display:flex;align-items:center;gap:12px;font-size:13px;font-weight:600;border:1px solid;}
+.net-banner-inner.slow{background:rgba(251,191,36,.08);border-color:rgba(251,191,36,.35);color:#FDE68A;}
+.net-banner-inner.offline{background:rgba(251,113,133,.08);border-color:rgba(251,113,133,.35);color:#FECDD3;}
+.net-banner-inner strong{color:#fff;}
+.net-banner-inner .icon{font-size:18px;}
+.net-banner-inner .sub{font-weight:500;opacity:.85;}
+ 
+.page{padding:44px 0 90px;position:relative;z-index:2;}
+.section{padding:60px 0;}
+ 
+/* ---------- hero ---------- */
+.hero{padding:64px 0 30px;position:relative;overflow:visible;}
+.hero-grid{display:grid;grid-template-columns:1fr .95fr;gap:50px;align-items:center;}
+.eyebrow{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:var(--cyan);background:rgba(34,211,238,.08);border:1px solid rgba(34,211,238,.25);padding:6px 13px;border-radius:999px;margin-bottom:20px;letter-spacing:.02em;}
+.hero h1{font-size:54px;line-height:1.05;max-width:600px;}
+.hero h1 .grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.hero p.lead{margin-top:20px;font-size:17px;max-width:520px;}
+.hero-actions{display:flex;gap:12px;margin-top:30px;flex-wrap:wrap;}
+.hero-hazard-btn{background:var(--surface);border:1px dashed var(--coral);color:#FCA5A5;font-weight:700;}
+ 
+.orb-stage{position:relative;height:420px;}
+#heroOrb{width:100%;height:100%;}
+.orb-badge{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(18,23,41,.85);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:14px;padding:10px 18px;font-size:12px;font-weight:700;color:var(--muted);display:flex;gap:8px;align-items:center;white-space:nowrap;}
+ 
+.features{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:10px;}
+.fcard{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px;transition:transform var(--dur),border-color var(--dur);}
+.fcard:hover{transform:translateY(-4px);border-color:var(--violet-soft);}
+.fcard .ic{width:40px;height:40px;border-radius:11px;background:var(--surface-2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:18px;margin-bottom:14px;}
+.fcard h4{font-size:15px;margin-bottom:6px;color:#fff;}
+.fcard p{font-size:13px;}
+ 
+.hiw{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;}
+.hiw-step{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px;position:relative;}
+.hiw-step .n{font-size:11px;font-weight:800;color:var(--violet-soft);font-family:var(--font-mono);}
+.hiw-step h4{margin-top:8px;font-size:15.5px;color:#fff;}
+.hiw-step p{margin-top:6px;font-size:13px;}
+ 
+.section-head{max-width:560px;margin:0 auto 32px;text-align:center;}
+.section-head h2{font-size:30px;}
+.section-head p{margin-top:10px;font-size:14.5px;}
+ 
+.resilience{background:linear-gradient(160deg,#0F1526,#151C33);border:1px solid var(--line);border-radius:26px;padding:46px;display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center;}
+.resilience h2{font-size:27px;}
+.resilience p{margin-top:12px;font-size:14px;}
+.res-list{margin-top:18px;display:flex;flex-direction:column;gap:11px;}
+.res-list li{list-style:none;display:flex;gap:10px;font-size:13px;color:#CBD5E1;}
+.res-list li .tick{color:var(--green);font-weight:800;}
+.res-demo{background:var(--bg-soft);border-radius:16px;padding:18px;border:1px solid var(--line);}
+.res-demo .row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--line-soft);font-size:12.5px;color:#E2E8F0;}
+.res-demo .row:last-child{border:none;}
+.res-demo .tag{font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:999px;}
+.tag-on{background:rgba(52,211,153,.14);color:var(--green);}
+.tag-off{background:rgba(251,113,133,.14);color:var(--coral);}
+.tag-cache{background:rgba(34,211,238,.14);color:var(--cyan);}
+ 
+/* ---------- auth ---------- */
+.auth-wrap{max-width:420px;margin:60px auto;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:36px;box-shadow:var(--shadow);}
+.auth-tabs{display:flex;background:var(--bg-soft);border-radius:12px;padding:4px;margin-bottom:22px;}
+.auth-tabs button{flex:1;padding:9px;border-radius:9px;font-weight:700;font-size:13px;background:transparent;color:var(--muted);}
+.auth-tabs button.active{background:var(--surface-2);color:#fff;}
+.field{margin-bottom:14px;}
+.field label{font-size:12px;font-weight:700;color:var(--muted);display:block;margin-bottom:6px;}
+.field input{width:100%;padding:12px 14px;border-radius:11px;border:1px solid var(--line);font-size:14px;outline:none;background:var(--bg-soft);color:#fff;transition:border-color var(--dur);}
+.field input:focus{border-color:var(--violet-soft);}
+ 
+/* ---------- dashboard ---------- */
+.dash-head{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:24px;flex-wrap:wrap;gap:14px;}
+.metrics-row{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:26px;}
+.mcard{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:17px;}
+.mcard .lbl{font-size:11.5px;color:var(--muted);font-weight:700;}
+.mcard .val{font-size:25px;font-weight:800;margin-top:6px;color:#fff;font-family:var(--font-display);}
+.mcard .sub{font-size:11px;color:var(--dim);margin-top:3px;}
+ 
+.dgrid{display:grid;grid-template-columns:1.3fr .9fr;gap:18px;}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px;}
+.card h3{font-size:16px;margin-bottom:15px;color:#fff;}
+.mrow{display:flex;align-items:center;gap:12px;margin-bottom:13px;}
+.mrow .name{width:110px;font-size:13px;font-weight:700;flex:none;color:#DDE3FA;}
+.bar-track{flex:1;height:9px;background:var(--bg-soft);border-radius:999px;overflow:hidden;}
+.bar-fill{height:100%;border-radius:999px;transition:width .8s ease;}
+.bar-fill.hi{background:linear-gradient(90deg,var(--green),#6EE7B7);}
+.bar-fill.mid{background:linear-gradient(90deg,var(--gold),#FCD34D);}
+.bar-fill.lo{background:linear-gradient(90deg,var(--coral),#FCA5A5);}
+.mrow .pct{width:38px;text-align:right;font-size:12.5px;font-weight:700;flex:none;font-family:var(--font-mono);color:var(--muted);}
+ 
+.reco-card{background:linear-gradient(135deg,rgba(139,92,246,.12),rgba(34,211,238,.08));border:1px solid rgba(139,92,246,.28);border-radius:16px;padding:19px;margin-top:16px;}
+.reco-card h4{font-size:14px;display:flex;align-items:center;gap:8px;color:#fff;}
+.reco-card p{margin-top:8px;font-size:13px;color:#D9DEF5;}
+ 
+/* ---------- streak / habit ---------- */
+.streak-card{background:linear-gradient(135deg,rgba(251,191,36,.1),rgba(251,113,133,.06));border:1px solid rgba(251,191,36,.28);border-radius:18px;padding:20px;}
+.streak-top{display:flex;align-items:center;justify-content:space-between;}
+.streak-flame{font-size:30px;filter:drop-shadow(0 0 10px rgba(251,191,36,.6));}
+.streak-num{font-size:26px;font-weight:800;font-family:var(--font-display);color:#fff;}
+.streak-days{display:flex;gap:7px;margin-top:16px;}
+.sday{flex:1;text-align:center;}
+.sday .dbox{width:100%;aspect-ratio:1;border-radius:9px;background:var(--bg-soft);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:13px;margin-bottom:5px;}
+.sday .dbox.done{background:linear-gradient(135deg,var(--green),#6EE7B7);border-color:transparent;color:#052e1c;font-weight:800;}
+.sday .dbox.today{border-color:var(--gold);box-shadow:0 0 0 3px rgba(251,191,36,.15);}
+.sday .dl{font-size:10px;color:var(--dim);font-weight:700;}
+ 
+.daily-goal{margin-top:16px;background:var(--bg-soft);border-radius:14px;padding:14px 16px;display:flex;align-items:center;gap:14px;}
+.daily-goal .ring{position:relative;width:46px;height:46px;flex:none;}
+.daily-goal .ring svg{transform:rotate(-90deg);}
+.daily-goal .txt b{color:#fff;display:block;font-size:13.5px;}
+.daily-goal .txt span{font-size:11.5px;color:var(--dim);}
+ 
+/* ---------- subjects ---------- */
+.subj-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}
+.subj-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px;}
+.subj-card .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;}
+.subj-card .icn{width:44px;height:44px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:20px;background:var(--grad);color:#0A0E1A;font-weight:800;}
+.topic-row{display:flex;justify-content:space-between;align-items:center;padding:11px 8px;border-top:1px solid var(--line-soft);cursor:pointer;transition:background var(--dur);border-radius:10px;}
+.topic-row:hover{background:var(--surface-2);}
+.topic-row .tinfo{display:flex;flex-direction:column;gap:2px;}
+.topic-row .tname{font-size:13.5px;font-weight:700;color:#EAF0FF;}
+.topic-row .tmeta{font-size:11px;color:var(--dim);}
+.status-pill{font-size:10px;font-weight:800;padding:3px 9px;border-radius:999px;}
+.status-strong{background:rgba(52,211,153,.14);color:var(--green);}
+.status-improving{background:rgba(251,191,36,.14);color:var(--gold);}
+.status-needs{background:rgba(251,113,133,.14);color:var(--coral);}
+.offline-tag{font-size:9.5px;color:var(--green);font-weight:700;display:flex;align-items:center;gap:3px;margin-top:2px;}
+ 
+/* ---------- learn / quiz ---------- */
+.learn-grid{display:grid;grid-template-columns:1.4fr .8fr;gap:18px;}
+.qtop{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px;font-size:12px;color:var(--muted);font-weight:700;flex-wrap:wrap;gap:8px;}
+.diff-badge{padding:4px 11px;border-radius:999px;font-size:10.5px;font-weight:800;}
+.diff-easy{background:rgba(52,211,153,.14);color:var(--green);}
+.diff-medium{background:rgba(251,191,36,.14);color:var(--gold);}
+.diff-hard{background:rgba(251,113,133,.14);color:var(--coral);}
+.progress-track{height:6px;background:var(--surface);border-radius:999px;overflow:hidden;margin:14px 0 20px;}
+.progress-fill{height:100%;background:var(--grad);border-radius:999px;transition:width .5s ease;}
+ 
+#quizStage{position:relative;}
+.qcard{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:28px;box-shadow:var(--shadow);position:relative;overflow:hidden;transition:transform .15s ease;}
+.qcard.shake{animation:qshake .45s ease;}
+@keyframes qshake{10%,90%{transform:translateX(-3px)}20%,80%{transform:translateX(5px)}30%,50%,70%{transform:translateX(-7px)}40%,60%{transform:translateX(7px)}}
+.qcard.flash-ok{box-shadow:0 0 0 2px var(--green),var(--shadow);}
+.qcard.flash-bad{box-shadow:0 0 0 2px var(--coral),var(--shadow);}
+.qcard .qtext{font-size:21px;font-weight:700;margin-bottom:22px;line-height:1.4;color:#fff;font-family:var(--font-display);}
+.opt{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;margin-bottom:10px;cursor:pointer;font-weight:600;font-size:14px;transition:border-color var(--dur),background var(--dur),transform .15s;color:#E7ECFF;}
+.opt:hover{border-color:var(--violet-soft);transform:translateX(2px);}
+.opt.selected{border-color:var(--violet-soft);background:rgba(139,92,246,.1);}
+.opt.correct{border-color:var(--green);background:rgba(52,211,153,.12);}
+.opt.wrong{border-color:var(--coral);background:rgba(251,113,133,.12);}
+.opt .k{width:24px;height:24px;border-radius:7px;background:var(--bg-soft);display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:800;flex:none;font-family:var(--font-mono);}
+.conf-wrap{margin:22px 0;}
+.conf-wrap label{font-size:12px;font-weight:700;color:var(--muted);display:flex;justify-content:space-between;margin-bottom:8px;}
+input[type=range]{width:100%;accent-color:var(--violet);}
+.qactions{display:flex;gap:10px;margin-top:22px;}
+.hint-box{background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.3);border-radius:14px;padding:14px 16px;margin-top:16px;font-size:13px;color:#FDE68A;font-weight:600;display:flex;gap:10px;}
+.feedback{border-radius:16px;padding:18px 20px;margin-top:18px;position:relative;}
+.feedback.ok{background:rgba(52,211,153,.08);border:1px solid rgba(52,211,153,.3);}
+.feedback.bad{background:rgba(251,113,133,.08);border:1px solid rgba(251,113,133,.3);}
+.feedback h4{font-size:15px;color:#fff;}
+.feedback .reaction-line{margin-top:6px;font-size:13.5px;font-weight:600;}
+.feedback.ok .reaction-line{color:#A7F3D0;}
+.feedback.bad .reaction-line{color:#FECDD3;}
+.feedback .fmeta{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--muted);flex-wrap:wrap;font-family:var(--font-mono);}
+.feedback .fmeta b{color:#fff;}
+.xp-pop{position:absolute;top:-10px;right:14px;background:var(--grad);color:#0A0E1A;font-weight:800;font-size:12px;padding:5px 11px;border-radius:999px;animation:xpfloat 1.1s ease forwards;}
+@keyframes xpfloat{0%{opacity:0;transform:translateY(6px) scale(.8)}20%{opacity:1;transform:translateY(0) scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-16px) scale(.95)}}
+ 
+.side-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px;}
+.side-card h4{font-size:12.5px;margin-bottom:11px;display:flex;align-items:center;gap:7px;color:#fff;text-transform:uppercase;letter-spacing:.03em;}
+.engine-log{display:flex;flex-direction:column;gap:8px;max-height:230px;overflow:auto;}
+.engine-log .ev{font-size:11.5px;padding:8px 10px;border-radius:9px;background:var(--bg-soft);display:flex;gap:7px;align-items:flex-start;color:#C6CCE6;}
+.engine-log .ev .t{color:var(--dim);font-size:9.5px;flex:none;padding-top:1px;font-family:var(--font-mono);}
+.struggle-meter{height:9px;border-radius:999px;background:var(--bg-soft);overflow:hidden;margin-top:8px;}
+.struggle-fill{height:100%;transition:width .5s ease;}
+#companionStage{width:100%;height:120px;}
+ 
+/* ---------- result ---------- */
+.result-card{max-width:560px;margin:0 auto;background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:38px;text-align:center;box-shadow:var(--shadow);position:relative;overflow:hidden;}
+.score-ring{width:150px;height:150px;margin:0 auto 18px;border-radius:50%;background:conic-gradient(var(--violet) calc(var(--pct)*1%), var(--bg-soft) 0);display:flex;align-items:center;justify-content:center;position:relative;}
+.score-ring .inner{width:114px;height:114px;background:var(--surface);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.score-ring .inner b{font-size:27px;color:#fff;font-family:var(--font-display);}
+.score-ring .inner span{font-size:10.5px;color:var(--dim);font-weight:700;}
+.result-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:22px 0;}
+.result-stats .rs{background:var(--bg-soft);border-radius:14px;padding:14px;}
+.result-stats .rs b{display:block;font-size:18px;color:#fff;font-family:var(--font-mono);}
+.result-stats .rs span{font-size:10.5px;color:var(--dim);font-weight:700;}
+.perf-badge{display:inline-block;padding:7px 16px;border-radius:999px;font-weight:800;font-size:12.5px;margin-bottom:14px;}
+ 
+/* ---------- MalakAI chatbot ---------- */
+.malak-fab{position:fixed;bottom:24px;right:24px;z-index:80;width:60px;height:60px;border-radius:50%;background:var(--grad);box-shadow:0 12px 32px -8px rgba(139,92,246,.7);display:flex;align-items:center;justify-content:center;font-size:24px;transition:transform var(--dur);}
+.malak-fab:hover{transform:scale(1.08) rotate(-4deg);}
+.malak-fab .pulse-ring{position:absolute;inset:-6px;border-radius:50%;border:1.5px solid var(--violet-soft);opacity:.5;animation:pulse 2.2s infinite;}
+.malak-overlay{position:fixed;inset:0;background:rgba(4,6,12,.65);backdrop-filter:blur(3px);z-index:100;display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity var(--dur);}
+.malak-overlay.open{opacity:1;pointer-events:auto;}
+@media(min-width:760px){.malak-overlay{align-items:center;}}
+.malak-modal{width:100%;max-width:720px;height:86vh;max-height:760px;background:var(--surface);border:1px solid var(--line);border-radius:26px 26px 0 0;display:flex;flex-direction:column;transform:translateY(40px);transition:transform var(--dur);overflow:hidden;}
+@media(min-width:760px){.malak-modal{border-radius:26px;}}
+.malak-overlay.open .malak-modal{transform:translateY(0);}
+.malak-head{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line);background:var(--bg-soft);}
+.malak-avatar{width:40px;height:40px;border-radius:12px;background:var(--grad);display:flex;align-items:center;justify-content:center;font-weight:800;color:#0A0E1A;font-family:var(--font-display);position:relative;flex:none;}
+.malak-avatar::after{content:'';position:absolute;inset:-3px;border-radius:14px;border:1px solid var(--violet-soft);opacity:.5;animation:pulse 2.4s infinite;}
+.malak-head .info b{display:block;font-size:15px;color:#fff;font-family:var(--font-display);}
+.malak-head .info span{font-size:11px;color:var(--muted);}
+.malak-head .close{margin-left:auto;width:32px;height:32px;border-radius:10px;background:var(--surface-2);font-size:15px;color:var(--muted);}
+.malak-body{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:14px;}
+.msg{max-width:84%;padding:12px 15px;border-radius:16px;font-size:13.5px;line-height:1.6;white-space:pre-wrap;}
+.msg.ai{align-self:flex-start;background:var(--bg-soft);border:1px solid var(--line);border-bottom-left-radius:4px;color:#E7ECFF;}
+.msg.user{align-self:flex-end;background:var(--grad);color:#0A0E1A;font-weight:600;border-bottom-right-radius:4px;}
+.msg h5{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:#8B94B8;margin:8px 0 3px;font-weight:800;}
+.msg.ai .ans-wrong{color:var(--coral);font-weight:700;}
+.msg.ai .ans-right{color:var(--green);font-weight:700;}
+.typing{align-self:flex-start;display:flex;gap:4px;padding:14px 16px;background:var(--bg-soft);border:1px solid var(--line);border-radius:16px;}
+.typing span{width:6px;height:6px;background:var(--violet-soft);border-radius:50%;animation:blink 1.2s infinite;}
+.typing span:nth-child(2){animation-delay:.2s;}
+.typing span:nth-child(3){animation-delay:.4s;}
+@keyframes blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
+.malak-chips{display:flex;gap:8px;padding:0 20px 12px;flex-wrap:wrap;}
+.chip{padding:7px 13px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);font-size:12px;font-weight:600;color:var(--muted);}
+.chip:hover{border-color:var(--violet-soft);color:#fff;}
+.malak-foot{padding:14px 16px;border-top:1px solid var(--line);display:flex;gap:9px;background:var(--bg-soft);}
+.malak-foot input{flex:1;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:#fff;font-size:13.5px;outline:none;}
+.malak-foot input:focus{border-color:var(--violet-soft);}
+.malak-send{width:44px;height:44px;border-radius:12px;background:var(--grad);color:#0A0E1A;font-weight:800;flex:none;font-size:16px;}
+.malak-send:disabled{opacity:.4;}
+ 
+/* ---------- analytics ---------- */
+.an-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:18px;}
+.chart-box{height:140px;display:flex;align-items:flex-end;gap:6px;padding-top:10px;}
+.chart-box .bar{flex:1;background:var(--grad);border-radius:6px 6px 0 0;transition:height .6s ease;min-height:4px;}
+ 
+/* ---------- footer ---------- */
+.footer{border-top:1px solid var(--line);padding:24px 0;margin-top:auto;position:relative;z-index:2;}
+.footer .wrap{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--dim);flex-wrap:wrap;gap:10px;}
+.footer button{color:var(--violet-soft);font-weight:700;font-size:12px;}
+ 
+/* ---------- toasts ---------- */
+.toast-stack{position:fixed;bottom:20px;left:20px;z-index:200;display:flex;flex-direction:column;gap:10px;}
+.toast{background:var(--surface);border:1px solid var(--line);color:#fff;padding:13px 18px;border-radius:12px;font-size:13px;font-weight:600;box-shadow:0 14px 34px -10px rgba(0,0,0,.5);max-width:320px;display:flex;gap:10px;align-items:center;animation:toastin .3s ease;}
+@keyframes toastin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.toast.celebrate{border-color:rgba(251,191,36,.4);background:linear-gradient(135deg,rgba(251,191,36,.12),var(--surface));}
+ 
+/* ---------- confetti canvas ---------- */
+#confettiCanvas{position:fixed;inset:0;z-index:150;pointer-events:none;}
+ 
+/* responsive */
+@media(max-width:980px){
+  .hero-grid,.dgrid,.learn-grid,.resilience{grid-template-columns:1fr;}
+  .features,.hiw{grid-template-columns:repeat(2,1fr);}
+  .metrics-row{grid-template-columns:repeat(2,1fr);}
+  .subj-grid,.an-grid{grid-template-columns:1fr;}
+  .nav-links{display:none;}
+  .hero h1{font-size:36px;}
+  .orb-stage{height:280px;}
+}
+</style>
+</head>
+<body>
+<canvas id="bgCanvas"></canvas>
+<div id="app"></div>
+<div class="toast-stack" id="toastStack"></div>
+ 
+<script>
+/* =====================================================================
+   ADAPTIQ — adaptive tutor with a live 3D "Cortex" companion, motivating
+   reactions, a daily-habit streak system, offline resilience, and
+   MalakAI — a real conversational tutor for coding, math and general
+   doubts (backed by the Anthropic API, gracefully degrading offline).
+   ===================================================================== */
+ 
+/* ---------------------- 1. CONTENT / SEED DATA ---------------------- */
+const SUBJECTS = [
+  { id:'math', name:'Mathematics', icon:'∑', topics:[
+    { id:'arith', name:'Arithmetic', mastery:74, solved:22 },
+    { id:'algebra', name:'Algebra', mastery:68, solved:31 },
+    { id:'geometry', name:'Geometry', mastery:61, solved:14 },
+  ]},
+  { id:'prog', name:'Programming', icon:'</>', topics:[
+    { id:'pybasics', name:'Python Basics', mastery:80, solved:40 },
+    { id:'loops', name:'Loops', mastery:57, solved:12 },
+    { id:'functions', name:'Functions', mastery:44, solved:9 },
+  ]},
+  { id:'phys', name:'Physics', icon:'⚛', topics:[
+    { id:'motion', name:'Motion', mastery:63, solved:17 },
+    { id:'energy', name:'Energy', mastery:52, solved:11 },
+  ]},
+];
+ 
+const BANK = {
+  arith:{
+    easy:[
+      {q:'What is 3/4 + 1/4 ?',opts:['6/8','1','2/4','7/8'],a:1,explain:['Both fractions already share the same denominator.','Add only the numerators: 3 + 1 = 4.','4/4 simplifies to 1.'],real:'Picture a pizza cut into 4 slices. You eat 3, then 1 more — that\'s all 4 slices, one whole pizza.',mistake:'A common slip is adding both the numerators and denominators.'},
+      {q:'15 + 25 = ?',opts:['30','35','40','45'],a:2,explain:['Line up the numbers by place value: 15 and 25.','Add the ones: 5 + 5 = 10, carry the 1.','Add the tens: 1 + 2 + 1(carry) = 4, giving 40.'],real:'Two stacks of ten-blocks — grouping tens first makes the total easy to see.',mistake:'Forgetting to carry the 1 lands on 35.'},
+    ],
+    medium:[
+      {q:'6 × 3 = ?',opts:['9','12','18','21'],a:2,explain:['Multiplication is repeated addition: 6 three times.','6 + 6 + 6 = 18.'],real:'Three bags of 6 apples each — count them all and you get 18.',mistake:'Mixing this up with 6 + 3 = 9 is common.'},
+      {q:'81 ÷ 9 = ?',opts:['7','8','9','11'],a:2,explain:['Ask: 9 times what number lands on 81?','9 × 9 = 81, so the answer is 9.'],real:'Split 81 stickers evenly across 9 friends — each gets 9.',mistake:'Confusing this with 81 ÷ 3 leads toward 27.'},
+    ],
+    hard:[{q:'What is 7/8 − 3/8 ?',opts:['4/8','1/2','4/16','5/8'],a:0,explain:['Denominators already match, so subtract the numerators: 7 − 3 = 4.','Result is 4/8, which simplifies to 1/2.'],real:'From 7 of 8 pizza slices, remove 3 — 4 slices remain, half the pizza.',mistake:'Subtracting the denominators too is a common error.'}],
+  },
+  algebra:{
+    easy:[{q:'Solve for x: x + 5 = 9',opts:['3','4','5','14'],a:1,explain:['Subtract 5 from both sides.','x = 9 − 5 = 4.'],real:'Some marbles plus 5 more totals 9 — you started with 4.',mistake:'Adding 5 instead of subtracting is the usual slip.'}],
+    medium:[{q:'Solve for x: 3x + 7 = 22',opts:['3','5','7','15'],a:1,explain:['Subtract 7 from both sides: 3x = 15.','Divide both sides by 3: x = 5.'],real:'3 identical boxes plus 7 loose items total 22 — each box holds 5.',mistake:'Dividing before subtracting leads students astray.'}],
+    hard:[{q:'Solve for x: 2(x − 3) = 10',opts:['4','5','8','11'],a:2,explain:['Distribute: 2x − 6 = 10.','Add 6: 2x = 16.','Divide by 2: x = 8.'],real:'Doubling a mystery number after removing 3 gives 10 — the number was 8.',mistake:'Forgetting to distribute the 2 is the classic trap.'}],
+  },
+  geometry:{
+    easy:[{q:'How many degrees in a triangle\'s angles combined?',opts:['90°','180°','270°','360°'],a:1,explain:['This is a fixed geometric rule for any triangle.','The three interior angles always sum to 180°.'],real:'Cut a paper triangle\'s corners off and line them up — a straight line, 180°.',mistake:'Confusing this with a quadrilateral\'s 360°.'}],
+    medium:[{q:'A rectangle is 6cm by 4cm. What is its area?',opts:['10 cm²','20 cm²','24 cm²','48 cm²'],a:2,explain:['Area of a rectangle = length × width.','6 × 4 = 24 cm².'],real:'Tiling a 6-by-4 grid of 1cm squares uses exactly 24 tiles.',mistake:'Adding instead of multiplying gives the wrong 10.'}],
+    hard:[{q:'A circle has radius 7. Using π≈22/7, what is its area?',opts:['44','88','154','308'],a:2,explain:['Area = π r².','22/7 × 7 × 7 = 22 × 7 = 154.'],real:'A round table of radius 7 units covers 154 square units of floor.',mistake:'Using the circumference formula instead of area.'}],
+  },
+  pybasics:{
+    easy:[{q:'Which line defines a variable in Python?',opts:['var x = 5','x = 5','int x = 5','define x = 5'],a:1,explain:['Python has no declaration keyword — assignment itself creates the variable.','x = 5 both creates and sets x.'],real:'Python infers the type automatically from the value.',mistake:'Bringing "var" or "int" from other languages is a common habit.'}],
+    medium:[{q:'What does print(type(5)) output?',opts:["<class 'str'>","<class 'int'>","<class 'float'>","<class 'bool'>"],a:1,explain:['5 has no decimal point and no quotes.','Python treats whole numbers as int by default.'],real:'Add a decimal (5.0) and Python would report float instead.',mistake:'Assuming numbers default to float.'}],
+    hard:[{q:'What is the output of: [x*x for x in range(3)]',opts:['[0,1,2]','[0,1,4]','[1,4,9]','[0,2,4]'],a:1,explain:['range(3) yields 0, 1, 2.','Squaring each: 0*0=0, 1*1=1, 2*2=4.'],real:'List comprehensions build a new list by transforming each item in one line.',mistake:'Forgetting range(3) starts at 0, not 1.'}],
+  },
+  loops:{
+    easy:[{q:'How many times does `for i in range(4):` run?',opts:['3','4','5','0'],a:1,explain:['range(4) produces 0,1,2,3 — four values.'],real:'range(n) always produces exactly n values starting at 0.',mistake:'Assuming range(4) stops at 4 (inclusive).'}],
+    medium:[{q:'i=0; while i<3: print(i); i+=1 — what prints?',opts:['0 1 2','1 2 3','0 1 2 3','infinite loop'],a:0,explain:['The loop runs while i is less than 3.','It prints 0, then 1, then 2, then i becomes 3 and it stops.'],real:'while-loops keep going as long as the condition stays true.',mistake:'Forgetting i+=1 is what causes real infinite loops.'}],
+    hard:[{q:'What does `break` do inside a loop?',opts:['Skips one iteration','Restarts the loop','Exits the loop immediately','Pauses execution'],a:2,explain:['break immediately exits the nearest enclosing loop.','Code after the loop continues normally.'],real:'Useful for stopping a search loop the moment a match is found.',mistake:'Confusing break with continue.'}],
+  },
+  functions:{
+    easy:[{q:'Which keyword starts a function definition in Python?',opts:['func','def','function','lambda'],a:1,explain:['Python uses def followed by a name and parentheses.'],real:'def greet(): is a minimal function definition.',mistake:'Borrowing "function" from JavaScript habits.'}],
+    medium:[{q:'def add(a,b): return a+b — what does add(2,3) return?',opts:['23','5','"2 3"','None'],a:1,explain:['a=2 and b=3 are added numerically inside the function.','2+3 returns 5.'],real:'Function parameters act like local variables scoped to the function.',mistake:'Assuming string concatenation happens by default.'}],
+    hard:[{q:'What is returned by a function with no explicit return?',opts:['0','""','None','Error'],a:2,explain:['Python functions implicitly return None if no return is given.'],real:'This is why printing such a function\'s result often shows None.',mistake:'Expecting an error instead of a silent None.'}],
+  },
+  motion:{
+    easy:[{q:'Speed = distance ÷ ?',opts:['mass','time','force','volume'],a:1,explain:['Speed measures how much distance is covered per unit of time.'],real:'100 km in 2 hours means a speed of 50 km/h.',mistake:'Confusing speed with velocity.'}],
+    medium:[{q:'A car covers 150km in 3 hours. Average speed?',opts:['30 km/h','45 km/h','50 km/h','60 km/h'],a:2,explain:['Speed = distance ÷ time.','150 ÷ 3 = 50 km/h.'],real:'Odometer trip data works exactly this way on road trips.',mistake:'Multiplying instead of dividing gives 450.'}],
+    hard:[{q:'An object accelerates from 0 to 20 m/s in 4s. Acceleration?',opts:['4 m/s²','5 m/s²','8 m/s²','80 m/s²'],a:1,explain:['Acceleration = change in velocity ÷ time.','(20−0) ÷ 4 = 5 m/s².'],real:'This is how a car\'s 0-to-60 rating becomes a rate.',mistake:'Multiplying velocity by time instead of dividing.'}],
+  },
+  energy:{
+    easy:[{q:'Which unit measures energy?',opts:['Newton','Joule','Pascal','Watt'],a:1,explain:['The Joule (J) is the standard SI unit of energy.'],real:'A Watt is Joules-per-second — power, not energy itself.',mistake:'Mixing up Watt (power) with Joule (energy).'}],
+    medium:[{q:'Kinetic energy formula uses mass and what else?',opts:['velocity','time','distance','temperature'],a:0,explain:['KE = ½ m v² — it depends on mass and velocity squared.'],real:'Doubling a car\'s speed quadruples its kinetic energy.',mistake:'Forgetting velocity is squared in the formula.'}],
+    hard:[{q:'A 2kg object moves at 3 m/s. Kinetic energy (½mv²)?',opts:['3 J','6 J','9 J','18 J'],a:2,explain:['KE = ½ × 2 × 3² = ½ × 2 × 9 = 9 J.'],real:'The same formula engineers use to size vehicle crumple zones.',mistake:'Forgetting to square the velocity gives 3 instead of 9.'}],
+  },
+};
+ 
+/* ---------------------- 2. APPLICATION STATE ---------------------- */
+const S = {
+  route:'landing',
+  user:{ name:'Alex', email:'alex@student.dev' },
+  authTab:'login',
+  net:{ mode:'auto', status:'online', label:'Online' },
+  syncQueue:[],
+  session:null,
+  lastResult:null,
+  toastsSeq:0,
+  streak:7, xp:1240,
+  streakDays:[true,true,true,true,true,true,false], // Mon..Sun, last = today
+  dailyGoal:5, todayCount:0, goalCelebrated:false,
+  malak:{ open:false, typing:false, transcript:[], history:[] },
+};
+SUBJECTS.forEach(su=>su.topics.forEach(t=>{ t.subjectId=su.id; t.subjectName=su.name; }));
+function findTopic(id){ for(const s of SUBJECTS){ const t=s.topics.find(t=>t.id===id); if(t) return t; } return null; }
+ 
+/* ---------------------- 3. ADAPTIVE ENGINE ---------------------- */
+const Engine = {
+  masteryStatus(m){ if(m>=80) return {t:'Mastered'}; if(m>=60) return {t:'Proficient'}; if(m>=40) return {t:'Developing'}; return {t:'Needs Foundation'}; },
+  statusPill(m){ if(m>=75) return {t:'Strong',c:'status-strong'}; if(m>=50) return {t:'Improving',c:'status-improving'}; return {t:'Needs Practice',c:'status-needs'}; },
+  struggleScore(sess){
+    const incorrectPct = sess.attempts.length? (sess.attempts.filter(a=>!a.correct).length/sess.attempts.length)*100 : 0;
+    const times = sess.attempts.map(a=>a.time);
+    let timeTrend = 0;
+    if(times.length>=2){ const first=times[0], last=times[times.length-1]; timeTrend = Math.max(0, Math.min(100,((last-first)/Math.max(first,1))*100)); }
+    const retryPct = sess.attempts.length? (sess.attempts.filter(a=>a.attemptNumber>1).length/sess.attempts.length)*100 : 0;
+    const hintPct = sess.attempts.length? (sess.attempts.filter(a=>a.hintUsed).length/sess.attempts.length)*100 : 0;
+    const lowConf = sess.attempts.length? (sess.attempts.filter(a=>a.confidence<40).length/sess.attempts.length)*100 : 0;
+    const score = incorrectPct*.30 + timeTrend*.25 + retryPct*.20 + hintPct*.15 + lowConf*.10;
+    return Math.round(Math.max(0,Math.min(100,score)));
+  },
+  struggleBand(score){ if(score<=30) return {t:'Comfortable',emoji:'🟢',c:'#34D399'}; if(score<=60) return {t:'Moderate struggle',emoji:'🟡',c:'#FBBF24'}; return {t:'Significant struggle',emoji:'🔴',c:'#FB7185'}; },
+  computeMastery(topic, sess){
+    const accuracy = sess.attempts.length? (sess.attempts.filter(a=>a.correct).length/sess.attempts.length)*100 : topic.mastery;
+    const avgTime = sess.attempts.length? sess.attempts.reduce((a,b)=>a+b.time,0)/sess.attempts.length : 10;
+    const speedScore = Math.max(0, Math.min(100, 100-(avgTime-4)*6));
+    const retryIndep = sess.attempts.length? 100-(sess.attempts.filter(a=>a.attemptNumber>1).length/sess.attempts.length)*100 : 100;
+    const hintIndep = sess.attempts.length? 100-(sess.attempts.filter(a=>a.hintUsed).length/sess.attempts.length)*100 : 100;
+    const calib = sess.attempts.length? 100-(Math.abs(sess.attempts.reduce((a,b)=>a+(b.confidence-(b.correct?100:0)),0)/sess.attempts.length))*0.6 : 80;
+    const raw = accuracy*.5 + speedScore*.2 + retryIndep*.1 + hintIndep*.1 + Math.max(0,calib)*.1;
+    const blended = topic.mastery*0.4 + raw*0.6;
+    return Math.round(Math.max(0,Math.min(100,blended)));
+  },
+  nextDifficulty(cur, last, struggle){
+    const order=['easy','medium','hard'];
+    let idx = order.indexOf(cur);
+    if(!last) return cur;
+    if(struggle>60){ idx = Math.max(0, idx-1); return {level:order[idx], reason:'High struggle detected — reducing difficulty and adding scaffolding.'}; }
+    if(last.correct && last.time<6 && !last.hintUsed){ idx = Math.min(2, idx+1); return {level:order[idx], reason:'Fast, independent correct answer — increasing difficulty.'}; }
+    if(last.correct && last.time>=6){ return {level:cur, reason:'Correct but slower — holding difficulty steady.'}; }
+    if(!last.correct && last.time<4 && last.confidence>70){ return {level:cur, reason:'Fast wrong answer with high confidence — possible guessing, holding difficulty and offering a hint.'}; }
+    if(!last.correct){ idx = Math.max(0, idx-1); return {level:order[idx], reason:'Incorrect answer — reducing difficulty slightly to rebuild confidence.'}; }
+    return {level:cur, reason:'Holding current difficulty.'};
+  },
+  hintText(topic, q, level){
+    if(level===1) return q.explain[0];
+    if(level===2) return q.explain.length>1? q.explain[1] : q.explain[0];
+    return q.explain.join(' ');
+  },
+};
+ 
+/* ---------------------- 4. NETWORK RESILIENCE ---------------------- */
+const Net = {
+  init(){
+    window.addEventListener('online', Net.refresh);
+    window.addEventListener('offline', Net.refresh);
+    if(navigator.connection){ navigator.connection.addEventListener('change', Net.refresh); }
+    Net.refresh();
+  },
+  refresh(){
+    if(S.net.mode==='forced') return Net.apply(S.net.forcedStatus, true, true);
+    let status='online', label='Online';
+    if(!navigator.onLine){ status='offline'; label='Offline'; }
+    else if(navigator.connection){
+      const et = navigator.connection.effectiveType;
+      if(et==='2g'||et==='slow-2g'){ status='slow'; label='Slow connection (2G)'; }
+      else if(et==='3g'){ status='slow'; label='Slow connection (3G)'; }
+    }
+    Net.apply(status,label,false);
+  },
+  apply(status,label,forced){
+    const prev = S.net.status;
+    S.net.status = status;
+    S.net.label = (label===true||label===false)? (status==='offline'?'Offline':status==='slow'?'Slow connection (simulated)':'Online') : label;
+    if(prev!==status){
+      if(status==='offline') toast('📴 Offline. Learning continues — everything is cached on-device.', 5000);
+      if(status==='slow') toast('🐢 Slow connection. Trimming visuals to save data.', 5000);
+      if(status==='online' && prev!=='online'){
+        toast('✅ Back online.'+(S.syncQueue.length? ' Syncing '+S.syncQueue.length+' queued attempt(s)…':''), 4000);
+        if(S.syncQueue.length) Net.flushQueue();
+      }
+    }
+    render();
+  },
+  set(mode){
+    if(mode==='auto'){ S.net.mode='auto'; Net.refresh(); }
+    else { S.net.mode='forced'; S.net.forcedStatus=mode; Net.apply(mode, mode==='offline'?'Offline (simulated)':mode==='slow'?'Slow connection (simulated 2G)':'Online', true); }
+  },
+  flushQueue(){
+    const n = S.syncQueue.length;
+    S.syncQueue = [];
+    setTimeout(()=>{ toast('☁️ Synced '+n+' offline attempt(s) to your account.',4000); render(); }, 900);
+  },
+  queueAttempt(payload){ S.syncQueue.push(payload); },
+};
+ 
+/* ---------------------- 5. TOASTS ---------------------- */
+function toast(msg, dur=3500, celebrate=false){
+  const id='t'+(S.toastsSeq++);
+  const el=document.createElement('div');
+  el.className='toast'+(celebrate?' celebrate':''); el.id=id; el.textContent=msg;
+  document.getElementById('toastStack').appendChild(el);
+  setTimeout(()=>{ el.remove(); }, dur);
+}
+ 
+/* ---------------------- 6. CONFETTI ---------------------- */
+const Confetti = {
+  burst(originYRatio=0.4){
+    let cv = document.getElementById('confettiCanvas');
+    if(!cv){ cv=document.createElement('canvas'); cv.id='confettiCanvas'; document.body.appendChild(cv); }
+    cv.width=innerWidth; cv.height=innerHeight;
+    const ctx=cv.getContext('2d');
+    const colors=['#8B5CF6','#22D3EE','#FBBF24','#34D399','#FB7185'];
+    const N=90;
+    const parts=Array.from({length:N},()=>({
+      x: innerWidth/2 + (Math.random()-0.5)*260,
+      y: innerHeight*originYRatio + (Math.random()-0.5)*40,
+      vx:(Math.random()-0.5)*11, vy:-Math.random()*11-4,
+      g:0.28+Math.random()*0.12, size:4+Math.random()*5,
+      rot:Math.random()*Math.PI, vr:(Math.random()-0.5)*0.35,
+      color:colors[Math.floor(Math.random()*colors.length)], life:1,
+    }));
+    let frame=0;
+    function loop(){
+      frame++;
+      ctx.clearRect(0,0,cv.width,cv.height);
+      let alive=false;
+      for(const p of parts){
+        p.vy+=p.g; p.x+=p.vx; p.y+=p.vy; p.rot+=p.vr; p.life-=0.008;
+        if(p.life>0 && p.y<cv.height+30){ alive=true;
+          ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot); ctx.globalAlpha=Math.max(0,p.life);
+          ctx.fillStyle=p.color; ctx.fillRect(-p.size/2,-p.size/2,p.size,p.size*0.6); ctx.restore();
+        }
+      }
+      if(alive && frame<220) requestAnimationFrame(loop); else ctx.clearRect(0,0,cv.width,cv.height);
+    }
+    loop();
+  }
+};
+ 
+/* ---------------------- 7. THREE.JS CORTEX ORB ---------------------- */
+const Orb3D = {
+  instances:{},
+  make(containerId, opts={}){
+    const el = document.getElementById(containerId);
+    if(!el || typeof THREE==='undefined') return null;
+    Orb3D.dispose(containerId);
+    const w = el.clientWidth||300, h = el.clientHeight||300;
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(48, w/h, 0.1, 100);
+    camera.position.z = opts.dist||5.2;
+    const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio||1));
+    renderer.setSize(w,h);
+    el.innerHTML=''; el.appendChild(renderer.domElement);
+ 
+    const group = new THREE.Group();
+    scene.add(group);
+ 
+    const geo = new THREE.IcosahedronGeometry(opts.radius||1.6, opts.detail!=null?opts.detail:1);
+    const wireMat = new THREE.MeshBasicMaterial({color:0x8B5CF6, wireframe:true, transparent:true, opacity:0.55});
+    const wireMesh = new THREE.Mesh(geo, wireMat);
+    group.add(wireMesh);
+ 
+    const coreGeo = new THREE.IcosahedronGeometry((opts.radius||1.6)*0.62, 1);
+    const coreMat = new THREE.MeshBasicMaterial({color:0x22D3EE, wireframe:true, transparent:true, opacity:0.35});
+    const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+    group.add(coreMesh);
+ 
+    const ptCount = opts.points||160;
+    const positions = new Float32Array(ptCount*3);
+    const R = (opts.radius||1.6)*1.35;
+    for(let i=0;i<ptCount;i++){
+      const th = Math.random()*Math.PI*2, ph = Math.acos(2*Math.random()-1);
+      const r = R*(0.85+Math.random()*0.3);
+      positions[i*3]   = r*Math.sin(ph)*Math.cos(th);
+      positions[i*3+1] = r*Math.sin(ph)*Math.sin(th);
+      positions[i*3+2] = r*Math.cos(ph);
+    }
+    const ptGeo = new THREE.BufferGeometry();
+    ptGeo.setAttribute('position', new THREE.BufferAttribute(positions,3));
+    const ptMat = new THREE.PointsMaterial({color:0xFBBF24, size:opts.ptSize||0.045, transparent:true, opacity:0.85});
+    const points = new THREE.Points(ptGeo, ptMat);
+    group.add(points);
+ 
+    const inst = {
+      scene,camera,renderer,group,wireMesh,coreMesh,points,wireMat,coreMat,ptMat,
+      raf:null, baseScale:1, pulseT:0, pulseColor:null, autoRotate:opts.autoRotate!==false,
+      speed:opts.speed||0.5,
+    };
+    Orb3D.instances[containerId]=inst;
+ 
+    function animate(){
+      inst.raf = requestAnimationFrame(animate);
+      const t = performance.now()*0.001;
+      if(inst.autoRotate){
+        group.rotation.y += 0.0035*inst.speed;
+        group.rotation.x = Math.sin(t*0.25)*0.15;
+      }
+      points.rotation.y -= 0.0018*inst.speed;
+      let scale = inst.baseScale + Math.sin(t*1.1)*0.02;
+      if(inst.pulseT>0){
+        inst.pulseT -= 0.016;
+        const k = Math.max(0, inst.pulseT/inst.pulseDur);
+        scale += Math.sin(k*Math.PI)*inst.pulseAmt;
+        const c = new THREE.Color(inst.pulseColor);
+        wireMat.color.lerp(c, k*0.9); ptMat.color.lerp(c, k*0.9);
+        wireMat.opacity = 0.55 + k*0.35; ptMat.opacity = 0.85;
+      } else {
+        wireMat.color.lerp(new THREE.Color(0x8B5CF6), 0.06);
+        ptMat.color.lerp(new THREE.Color(0xFBBF24), 0.06);
+        wireMat.opacity += (0.55-wireMat.opacity)*0.06;
+      }
+      group.scale.setScalar(scale);
+      renderer.render(scene,camera);
+    }
+    animate();
+ 
+    inst.resize = ()=>{
+      const nw = el.clientWidth||w, nh = el.clientHeight||h;
+      camera.aspect = nw/nh; camera.updateProjectionMatrix();
+      renderer.setSize(nw,nh);
+    };
+    window.addEventListener('resize', inst.resize);
+    return inst;
+  },
+  pulse(containerId, color, amt=0.22, dur=1.1){
+    const inst = Orb3D.instances[containerId];
+    if(!inst) return;
+    inst.pulseColor=color; inst.pulseAmt=amt; inst.pulseDur=dur; inst.pulseT=dur;
+  },
+  dispose(containerId){
+    const inst = Orb3D.instances[containerId];
+    if(!inst) return;
+    cancelAnimationFrame(inst.raf);
+    window.removeEventListener('resize', inst.resize);
+    inst.renderer.dispose();
+    delete Orb3D.instances[containerId];
+  },
+};
+ 
+/* background ambient constellation on the fixed canvas */
+const BgField = (function(){
+  let renderer,scene,camera,points,raf;
+  function init(){
+    const cv=document.getElementById('bgCanvas');
+    if(!cv || typeof THREE==='undefined') return;
+    renderer = new THREE.WebGLRenderer({canvas:cv, alpha:true, antialias:true});
+    renderer.setPixelRatio(Math.min(1.6, window.devicePixelRatio||1));
+    renderer.setSize(innerWidth, innerHeight);
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.1, 100);
+    camera.position.z=10;
+    const N=220;
+    const pos = new Float32Array(N*3);
+    for(let i=0;i<N;i++){ pos[i*3]=(Math.random()-0.5)*30; pos[i*3+1]=(Math.random()-0.5)*20; pos[i*3+2]=(Math.random()-0.5)*20-4; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+    const mat = new THREE.PointsMaterial({color:0x8B5CF6, size:0.045, transparent:true, opacity:0.5});
+    points = new THREE.Points(geo, mat);
+    scene.add(points);
+    window.addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+    loop();
+  }
+  function loop(){
+    raf = requestAnimationFrame(loop);
+    const t = performance.now()*0.00006;
+    points.rotation.y = t; points.rotation.x = Math.sin(t*0.6)*0.1;
+    renderer.render(scene,camera);
+  }
+  return {init};
+})();
+ 
+/* ---------------------- 8. REACTIONS (motivation) ---------------------- */
+const Reactions = {
+  correct:[
+    "Nailed it! Your neural map just lit up brighter. 🌟",
+    "That's the stuff. Momentum is building. 🔥",
+    "Clean, confident, correct — keep this pace!",
+    "You're on a roll. The pattern is clicking.",
+    "Exactly right. Your Cortex is glowing.",
+    "Sharp thinking! One more like that and you level up.",
+  ],
+  wrong:[
+    "Not quite — but every miss sharpens the next attempt.",
+    "So close! Let's break it down together.",
+    "That's a common trap — you'll spot it instantly next time.",
+    "Good attempt. Mistakes are just data for your Cortex.",
+    "Almost — the logic below will make it click.",
+    "No stress. Growth lives right here, in the retry.",
+  ],
+  pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; },
+  trigger(correct, cardEl){
+    if(cardEl){
+      cardEl.classList.remove('shake','flash-ok','flash-bad');
+      void cardEl.offsetWidth;
+      cardEl.classList.add(correct?'flash-ok':'flash-bad');
+      if(!correct) cardEl.classList.add('shake');
+    }
+    Orb3D.pulse('companionStage', correct?0x34D399:0xFB7185, correct?0.28:0.16, correct?1.1:0.8);
+    Orb3D.pulse('heroOrb', correct?0x34D399:0xFB7185, 0.15, 0.9);
+    if(correct){ Confetti.burst(0.32); }
+  },
+};
+ 
+/* ---------------------- 9. MALAKAI CHATBOT ---------------------- */
+const MalakAI = {
+  systemPrompt:"You are MalakAI, the friendly in-app AI tutor for AdaptIQ, a learning platform. You help with coding questions, mathematical doubts, and general questions. Be warm, encouraging and concise. Explain step by step when solving problems, using short plain-text lines (no heavy markdown, the UI shows plain text). Keep answers focused — a few short paragraphs or a tight numbered list at most. End with a small motivating nudge when it fits naturally, but don't force it every time.",
+  escape(s){ const d=document.createElement('div'); d.textContent=s; return d.innerHTML; },
+  open(initialContext){
+    S.malak.open=true;
+    if(S.malak.transcript.length===0){
+      S.malak.transcript.push({role:'ai', text:"Hey, I'm MalakAI 👋\nAsk me anything — a coding bug, a math doubt, or just a general question. I'm also happy to walk through your last quiz."});
+    }
+    render();
+    if(initialContext) MalakAI.send(initialContext, true);
+  },
+  close(){ S.malak.open=false; render(); },
+  quickReview(){
+    const sess = S._lastSession;
+    if(!sess){ MalakAI.open("I'd like a general study tip to start strong today."); return; }
+    const summary = sess.attempts.map((a,i)=>`Q${i+1}: "${a.q.q}" — answered "${a.q.opts[a.selected]}" (${a.correct?'correct':'incorrect, correct was "'+a.q.opts[a.q.a]+'"'}), took ${a.time}s, hint used: ${a.hintUsed?'yes':'no'}.`).join('\n');
+    const msg = `Please review my quiz on ${sess.topic.name}. I scored ${S.lastResult.correct}/${S.lastResult.total}. Here are my attempts:\n${summary}\nGive me a short, encouraging summary of what I did well, what to work on, and one tip for next time.`;
+    MalakAI.open(msg);
+  },
+  async send(text, hideUserBubble){
+    if(!text || !text.trim()) return;
+    if(!hideUserBubble) S.malak.transcript.push({role:'user', text});
+    S.malak.history.push({role:'user', content:text});
+    S.malak.typing=true;
+    render();
+    if(S.net.status==='offline'){
+      await new Promise(r=>setTimeout(r,500));
+      S.malak.typing=false;
+      const fallback = "I need a connection to think through new questions — you're offline right now. Once you're back online I'll answer right away. Meanwhile, try the hint button on your current question — those work fully offline.";
+      S.malak.transcript.push({role:'ai', text:fallback});
+      S.malak.history.push({role:'assistant', content:fallback});
+      render();
+      return;
+    }
+    try{
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({
+          model:"claude-sonnet-4-6",
+          max_tokens:1000,
+          system: MalakAI.systemPrompt,
+          messages: S.malak.history.slice(-14),
+        })
+      });
+      const data = await res.json();
+      let reply = "Hmm, I didn't get a clear answer that time — could you try asking again?";
+      if(data && data.content){
+        reply = data.content.map(b=>b.text||"").join("\n").trim() || reply;
+      }
+      S.malak.typing=false;
+      S.malak.transcript.push({role:'ai', text:reply});
+      S.malak.history.push({role:'assistant', content:reply});
+    }catch(e){
+      S.malak.typing=false;
+      const fallback = "I couldn't reach the tutoring service just now. Mind trying that again in a moment?";
+      S.malak.transcript.push({role:'ai', text:fallback});
+    }
+    render();
+  },
+};
+ 
+/* ---------------------- 10. ROUTER ---------------------- */
+function go(route){ S.route=route; window.scrollTo(0,0); render(); }
+ 
+/* ---------------------- 11. RENDER SHELL ---------------------- */
+let pendingOrbMounts=[];
+function render(){
+  const app=document.getElementById('app');
+  app.innerHTML = `
+    ${Nav()}
+    ${NetBanner()}
+    <main class="page">${Page()}</main>
+    ${Footer()}
+    ${MalakFab()}
+    ${S.malak.open? MalakModal() : ''}
+  `;
+  wireEvents();
+  mountOrbsForRoute();
+  if(S.malak.open){
+    const body=document.getElementById('malakBody'); if(body) body.scrollTop=body.scrollHeight;
+    const inp=document.getElementById('malakInput'); if(inp && !S._malakFocused){ inp.focus(); }
+  }
+}
+ 
+function mountOrbsForRoute(){
+  if(document.getElementById('heroOrb')){
+    Orb3D.make('heroOrb', {radius:1.5, points:170, dist:5, speed:0.6});
+  }
+  if(document.getElementById('companionStage')){
+    Orb3D.make('companionStage', {radius:1.0, points:90, dist:3.4, speed:0.9, ptSize:0.035});
+  }
+}
+ 
+function Nav(){
+  const pages=[['dashboard','Dashboard'],['subjects','Subjects'],['analytics','Analytics'],['profile','Profile']];
+  const loggedIn = S.route!=='landing' && S.route!=='login';
+  return `
+  <div class="nav">
+    <div class="nav-inner">
+      <div class="brand" data-go="landing"><div class="mark">AI</div>AdaptIQ</div>
+      <div class="nav-links">
+        ${loggedIn? pages.map(([r,l])=>`<button data-go="${r}" class="${S.route===r?'active':''}">${l}</button>`).join(''):''}
+      </div>
+      <div class="nav-right">
+        ${loggedIn? goalRing():''}
+        ${connPill()}
+        ${loggedIn? `<button class="btn btn-ghost btn-sm" data-go="landing">Sign out</button>` : `<button class="btn btn-primary btn-sm" data-go="login">Log in</button>`}
+      </div>
+    </div>
+  </div>`;
+}
+ 
+function goalRing(){
+  const pct = Math.min(100, Math.round((S.todayCount/S.dailyGoal)*100));
+  const circ = 2*Math.PI*14;
+  const off = circ - (circ*pct/100);
+  return `<div class="goal-ring" title="Daily goal: ${S.todayCount}/${S.dailyGoal} questions">
+    <svg width="34" height="34"><circle cx="17" cy="17" r="14" fill="none" stroke="#182038" stroke-width="3"/>
+    <circle cx="17" cy="17" r="14" fill="none" stroke="#FBBF24" stroke-width="3" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${off}" style="transition:stroke-dashoffset .5s ease"/></svg>
+    <span class="gval">${S.todayCount}</span>
+  </div>`;
+}
+ 
+function connPill(){
+  const st=S.net.status;
+  const menuOpen = S._connMenuOpen? 'open':'';
+  return `
+  <div class="conn-pill ${st}" id="connPillBtn">
+    <span class="conn-dot"></span>${S.net.label}${S.syncQueue.length?`<span class="badge-sync">${S.syncQueue.length}</span>`:''}
+    <div class="conn-menu ${menuOpen}" id="connMenu">
+      <p class="lbl">Network condition</p>
+      <button data-net="auto">📶 Auto-detect ${S.net.mode==='auto'?'✓':''}</button>
+      <button data-net="online">🟢 Force Online</button>
+      <button data-net="slow">🟡 Force Slow (2G)</button>
+      <button data-net="offline">🔴 Force Offline</button>
+      <p class="lbl" style="margin-top:8px;">Why this matters</p>
+      <p style="font-size:11px;color:var(--dim);padding:0 8px 6px;font-weight:500;line-height:1.5;">See how AdaptIQ keeps teaching when your connection drops.</p>
+    </div>
+  </div>`;
+}
+ 
+function NetBanner(){
+  if(S.net.status==='online') return '';
+  const isOff = S.net.status==='offline';
+  return `<div class="net-banner"><div class="net-banner-inner ${isOff?'offline':'slow'}">
+    <span class="icon">${isOff?'📴':'🐢'}</span>
+    <div><strong>${isOff? 'Offline mode active.':'Lite Mode active (slow connection).'}</strong>
+      <span class="sub"> ${isOff? 'Your questions, hints and cached explanations keep working. New attempts sync the moment you\'re back.':'Heavy visuals are paused to save data — the adaptive logic keeps running.'}</span>
+    </div>
+  </div></div>`;
+}
+ 
+function Footer(){
+  return `<div class="footer"><div class="wrap">
+    <span>AdaptIQ — offline-first adaptive learning, powered by a live Cortex on your device.</span>
+    <button data-go="landing">Back to top</button>
+  </div></div>`;
+}
+ 
+function MalakFab(){
+  if(S.malak.open) return '';
+  return `<button class="malak-fab" id="malakFab" title="Ask MalakAI"><span class="pulse-ring"></span>🪄</button>`;
+}
+ 
+/* ---------------------- 12. PAGES ---------------------- */
+function Page(){
+  switch(S.route){
+    case 'landing': return Landing();
+    case 'login': return Auth();
+    case 'dashboard': return Dashboard();
+    case 'subjects': return Subjects();
+    case 'learn': return Learn();
+    case 'result': return Result();
+    case 'analytics': return Analytics();
+    case 'profile': return Profile();
+    default: return Landing();
+  }
+}
+ 
+function Landing(){
+  return `
+  <section class="hero"><div class="wrap hero-grid">
+    <div>
+      <div class="eyebrow">🧠 Your Cortex is watching, learning, adapting</div>
+      <h1>Learn Smarter with AI That <span class="grad">Grows With You</span></h1>
+      <p class="lead">AdaptIQ reads your accuracy, confidence, speed and mistakes to reshape every question and hint in real time — and keeps teaching even when your connection doesn't.</p>
+      <div class="hero-actions">
+        <button class="btn btn-primary" data-act="demo">Start Adaptive Test</button>
+        <button class="btn btn-ghost" data-go="analytics">View Demo</button>
+        <button class="btn hero-hazard-btn" data-act="hazard-demo">⚡ See it survive a dropped connection</button>
+      </div>
+    </div>
+    <div class="orb-stage">
+      <div id="heroOrb"></div>
+      <div class="orb-badge">🧠 Live Cortex — reacts as you learn</div>
+    </div>
+  </div></section>
+ 
+  <section class="section"><div class="wrap">
+    <div class="section-head"><h2>One continuous loop</h2><p>Learn, analyze, adapt, improve — repeated until mastery sticks.</p></div>
+    <div class="hiw">
+      <div class="hiw-step"><div class="n">LEARN</div><h4>Answer</h4><p>Questions personalized to your current level.</p></div>
+      <div class="hiw-step"><div class="n">ANALYZE</div><h4>Reflect</h4><p>The engine studies accuracy, speed, attempts and hints.</p></div>
+      <div class="hiw-step"><div class="n">ADAPT</div><h4>Reshape</h4><p>Difficulty and teaching strategy shift automatically.</p></div>
+      <div class="hiw-step"><div class="n">IMPROVE</div><h4>Grow</h4><p>Mastery compounds through well-timed practice.</p></div>
+    </div>
+  </div></section>
+ 
+  <section class="section"><div class="wrap">
+    <div class="section-head"><h2>Built for real conditions</h2><p>Not just a demo network — real classrooms, real commutes, real dead zones.</p></div>
+    <div class="features">
+      <div class="fcard"><div class="ic">📈</div><h4>Real-time analysis</h4><p>Every attempt updates mastery instantly, on-device.</p></div>
+      <div class="fcard"><div class="ic">🎚️</div><h4>Dynamic difficulty</h4><p>Questions get harder or easier based on how you're actually doing.</p></div>
+      <div class="fcard"><div class="ic">🪄</div><h4>MalakAI tutor</h4><p>Ask coding, math or general questions any time — real answers, not scripts.</p></div>
+      <div class="fcard"><div class="ic">📶</div><h4>Works offline</h4><p>No connection? Lessons and hints keep running from cache.</p></div>
+    </div>
+  </div></section>
+ 
+  <section class="section"><div class="wrap">
+    <div class="resilience">
+      <div>
+        <div class="eyebrow" style="background:rgba(139,92,246,.1);border-color:rgba(139,92,246,.3);color:#C4B5FD;">Hazard: your connection drops mid-lesson</div>
+        <h2>Built offline-first, not offline-tolerant.</h2>
+        <p>Most edtech apps freeze the moment 2G or a dead zone hits. AdaptIQ's adaptive engine runs entirely on your device — the network is only used to sync, never to think.</p>
+        <ul class="res-list">
+          <li><span class="tick">✓</span> Question banks and hint scripts are cached locally, not fetched per-question.</li>
+          <li><span class="tick">✓</span> Mastery, struggle score and difficulty are calculated on-device — zero round-trips.</li>
+          <li><span class="tick">✓</span> Answers submitted offline are queued and auto-synced the instant you reconnect.</li>
+          <li><span class="tick">✓</span> On 2G, Lite Mode strips heavy visuals to save data and battery.</li>
+        </ul>
+        <button class="btn btn-primary" style="margin-top:18px;" data-act="hazard-demo">Simulate a dropped connection →</button>
+      </div>
+      <div class="res-demo">
+        <div class="row"><span>Adaptive engine (mastery, difficulty, hints)</span><span class="tag tag-cache">On-device</span></div>
+        <div class="row"><span>Question bank &amp; explanations</span><span class="tag tag-cache">Cached</span></div>
+        <div class="row"><span>MalakAI free-form Q&amp;A</span><span class="tag ${S.net.status==='online'?'tag-on':'tag-off'}">${S.net.status==='online'?'Live':'Needs connection'}</span></div>
+        <div class="row"><span>Cross-device progress sync</span><span class="tag ${S.net.status==='online'?'tag-on':'tag-off'}">${S.net.status==='online'?'Synced':'Queued ('+S.syncQueue.length+')'}</span></div>
+        <div class="row"><span>Current connection</span><span class="tag ${S.net.status==='online'?'tag-on':'tag-off'}">${S.net.label}</span></div>
+      </div>
+    </div>
+  </div></section>`;
+}
+ 
+function Auth(){
+  return `<div class="wrap"><div class="auth-wrap">
+    <div class="auth-tabs">
+      <button data-authtab="login" class="${S.authTab==='login'?'active':''}">Log in</button>
+      <button data-authtab="signup" class="${S.authTab==='signup'?'active':''}">Sign up</button>
+    </div>
+    ${S.authTab==='signup'? `<div class="field"><label>Name</label><input id="authName" value="Alex"/></div>`:''}
+    <div class="field"><label>Email</label><input id="authEmail" value="alex@student.dev"/></div>
+    <div class="field"><label>Password</label><input id="authPass" type="password" value="••••••••"/></div>
+    <button class="btn btn-primary" style="width:100%;margin-top:6px;" data-act="do-auth">${S.authTab==='login'?'Log in':'Create account'}</button>
+    <p style="text-align:center;margin-top:14px;font-size:12.5px;">or <a style="color:var(--violet-soft);font-weight:700;cursor:pointer;" data-act="demo">try the guided demo</a></p>
+  </div></div>`;
+}
+ 
+function StreakCard(){
+  const labels=['M','T','W','T','F','S','S'];
+  return `<div class="streak-card">
+    <div class="streak-top">
+      <div><div class="streak-num">${S.streak}-day streak</div><p style="font-size:12px;margin-top:2px;">Come back daily to keep your Cortex growing.</p></div>
+      <div class="streak-flame">🔥</div>
+    </div>
+    <div class="streak-days">
+      ${S.streakDays.map((done,i)=>{ const isToday = i===S.streakDays.length-1;
+        return `<div class="sday"><div class="dbox ${done?'done':''} ${isToday?'today':''}">${done?'✓':''}</div><div class="dl">${labels[i]}</div></div>`;
+      }).join('')}
+    </div>
+    <div class="daily-goal">${dailyGoalRing(52)}
+      <div class="txt"><b>${S.todayCount} / ${S.dailyGoal} today</b><span>Finish your daily goal to extend the streak</span></div>
+    </div>
+  </div>`;
+}
+function dailyGoalRing(size){
+  const r=(size-6)/2, circ=2*Math.PI*r, pct=Math.min(100,(S.todayCount/S.dailyGoal)*100), off=circ-(circ*pct/100);
+  return `<div class="ring" style="width:${size}px;height:${size}px;">
+    <svg width="${size}" height="${size}"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="#182038" stroke-width="4"/>
+    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="#FBBF24" stroke-width="4" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${off}" style="transition:stroke-dashoffset .5s ease"/></svg>
+  </div>`;
+}
+ 
+function Dashboard(){
+  const allTopics = SUBJECTS.flatMap(s=>s.topics);
+  const avgMastery = Math.round(allTopics.reduce((a,t)=>a+t.mastery,0)/allTopics.length);
+  const weakest = [...allTopics].sort((a,b)=>a.mastery-b.mastery)[0];
+  return `<div class="wrap">
+    <div class="dash-head"><div><h2>Welcome back, ${S.user.name} 👋</h2><p>Let's continue growing your Cortex.</p></div>
+      ${S.net.status!=='online'? `<span class="diff-badge ${S.net.status==='offline'?'diff-hard':'diff-medium'}">${S.net.status==='offline'?'Offline — cached stats':'Slow connection — lite view'}</span>`:''}
+    </div>
+    <div class="metrics-row">
+      <div class="mcard"><div class="lbl">Overall Mastery</div><div class="val">${avgMastery}%</div><div class="sub">${Engine.masteryStatus(avgMastery).t}</div></div>
+      <div class="mcard"><div class="lbl">Accuracy</div><div class="val">84%</div><div class="sub">last 30 attempts</div></div>
+      <div class="mcard"><div class="lbl">Questions Solved</div><div class="val">${allTopics.reduce((a,t)=>a+t.solved,0)}</div><div class="sub">all time</div></div>
+      <div class="mcard"><div class="lbl">XP</div><div class="val">${S.xp.toLocaleString()}</div><div class="sub">keep earning</div></div>
+      <div class="mcard"><div class="lbl">Avg Response Time</div><div class="val">8.4s</div><div class="sub">per question</div></div>
+    </div>
+    <div class="dgrid">
+      <div class="card">
+        <h3>Mastery Overview</h3>
+        ${SUBJECTS.map(su=>{
+          const m = Math.round(su.topics.reduce((a,t)=>a+t.mastery,0)/su.topics.length);
+          const cls = m>=75?'hi':m>=50?'mid':'lo';
+          return `<div class="mrow"><div class="name">${su.name}</div><div class="bar-track"><div class="bar-fill ${cls}" style="width:${m}%"></div></div><div class="pct">${m}%</div></div>`;
+        }).join('')}
+        <div class="reco-card">
+          <h4>🧠 AI Learning Recommendation</h4>
+          <p>Your accuracy is high, but response time has increased on <b>${weakest.name}</b>. I'll keep difficulty steady and add scaffolding.</p>
+          <button class="btn btn-primary btn-sm" style="margin-top:12px;" data-act="start-topic" data-topic="${weakest.id}">Practice Recommended Topic</button>
+        </div>
+      </div>
+      <div>
+        ${StreakCard()}
+        <div class="card" style="margin-top:16px;">
+          <h3>Continue Learning</h3>
+          <p style="font-weight:800;font-size:15px;color:#fff;">${weakest.subjectName} — ${weakest.name}</p>
+          <p style="margin-top:6px;">Mastery: <b style="color:#fff;">${weakest.mastery}%</b></p>
+          <button class="btn btn-primary" style="width:100%;margin-top:14px;" data-act="start-topic" data-topic="${weakest.id}">Continue Learning →</button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+ 
+function Subjects(){
+  return `<div class="wrap">
+    <div class="section-head" style="text-align:left;margin-bottom:22px;"><h2>Subjects</h2><p>Pick a topic — every question set below is fully cached for offline use.</p></div>
+    <div class="subj-grid">
+      ${SUBJECTS.map(su=>`
+        <div class="subj-card">
+          <div class="head"><div class="icn">${su.icon}</div><b style="color:#fff;">${su.name}</b></div>
+          ${su.topics.map(t=>{
+            const pill=Engine.statusPill(t.mastery);
+            return `<div class="topic-row" data-act="start-topic" data-topic="${t.id}">
+              <div class="tinfo"><span class="tname">${t.name}</span><span class="tmeta">${t.solved} solved · ${t.mastery}% mastery</span><span class="offline-tag">✓ Available offline</span></div>
+              <span class="status-pill ${pill.c}">${pill.t}</span>
+            </div>`;
+          }).join('')}
+        </div>`).join('')}
+    </div>
+  </div>`;
+}
+ 
+function Learn(){
+  const sess = S.session;
+  if(!sess) return `<div class="wrap"><p>No active session.</p></div>`;
+  const q = sess.currentQ;
+  const topic = sess.topic;
+  const struggle = Engine.struggleScore(sess);
+  const band = Engine.struggleBand(struggle);
+  return `<div class="wrap">
+    <div class="learn-grid">
+      <div>
+        <div class="qtop">
+          <span>${topic.subjectName} &nbsp;›&nbsp; ${topic.name}</span>
+          <span>Question ${sess.qIndex+1} / ${sess.total}</span>
+          <span class="diff-badge diff-${sess.difficulty}">${sess.difficulty[0].toUpperCase()+sess.difficulty.slice(1)}</span>
+          <span>Mastery: ${sess.liveMastery}%</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" style="width:${((sess.qIndex)/sess.total)*100}%"></div></div>
+ 
+        <div id="quizStage">
+        <div class="qcard" id="qcard">
+          ${sess.answered? `<div class="xp-pop" id="xpPop">+${sess.lastCorrect?15:4} XP</div>`:''}
+          <div class="qtext">${q.q.replace(/\\n/g,'<br>')}</div>
+          <div class="opts">
+            ${q.opts.map((o,i)=>{
+              let cls='opt';
+              if(sess.answered){
+                if(i===q.a) cls+=' correct';
+                else if(i===sess.selected) cls+=' wrong';
+              } else if(sess.selected===i) cls+=' selected';
+              return `<div class="${cls}" data-opt="${i}"><span class="k">${String.fromCharCode(65+i)}</span>${o}</div>`;
+            }).join('')}
+          </div>
+ 
+          ${!sess.answered? `
+          <div class="conf-wrap">
+            <label><span>How confident are you?</span><span>${sess.confidence}%</span></label>
+            <input type="range" min="0" max="100" value="${sess.confidence}" id="confSlider"/>
+          </div>` : ''}
+ 
+          ${sess.hint? `<div class="hint-box">💡 <div><b>Hint (level ${sess.hintLevel})</b><br>${sess.hint}</div></div>` : ''}
+ 
+          ${!sess.answered? `
+          <div class="qactions">
+            <button class="btn btn-primary" data-act="submit" ${sess.selected==null?'disabled':''}>Submit Answer</button>
+            <button class="btn btn-ghost" data-act="hint" ${S.net.status==='offline'&&sess.hintLevel>=3?'disabled':''}>Need a Hint?</button>
+          </div>` : `
+          <div class="feedback ${sess.lastCorrect?'ok':'bad'}">
+            <h4>${sess.lastCorrect? '🎉 Excellent!' : '❌ Not quite — but here\'s why'}</h4>
+            <p class="reaction-line">${sess.reactionLine}</p>
+            ${!sess.lastCorrect? `<p style="margin-top:8px;">${q.explain[0]}</p>`:''}
+            <div class="fmeta">
+              <span>Time: <b>${sess.lastTime}s</b></span>
+              <span>Attempts: <b>${sess.attemptNumber}</b></span>
+              <span>Mastery: <b>${sess.masteryBefore}% → ${sess.liveMastery}%</b></span>
+            </div>
+          </div>
+          <div class="qactions"><button class="btn btn-primary" data-act="next">${sess.qIndex+1>=sess.total? 'Finish Session →':'Next Question →'}</button></div>
+          `}
+        </div>
+        </div>
+      </div>
+ 
+      <div>
+        <div class="side-card">
+          <h4>🧠 Your Cortex companion</h4>
+          <div id="companionStage"></div>
+        </div>
+        <div class="side-card">
+          <h4>Struggle level</h4>
+          <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:#DDE3FA;"><span>${band.emoji} ${band.t}</span><span>${struggle}/100</span></div>
+          <div class="struggle-meter"><div class="struggle-fill" style="width:${struggle}%;background:${band.c}"></div></div>
+        </div>
+        <div class="side-card">
+          <h4>AI Decision Engine</h4>
+          <div class="engine-log">
+            ${sess.log.slice().reverse().map(e=>`<div class="ev"><span class="t">${e.t}</span><span>${e.text}</span></div>`).join('') || '<div class="ev">Waiting for first answer…</div>'}
+          </div>
+        </div>
+        ${S.net.status!=='online'? `<div class="side-card"><h4>📶 Offline resilience</h4><p style="font-size:12px;color:var(--muted);">${S.net.status==='offline'?'Running fully from the cached question bank. '+S.syncQueue.length+' attempt(s) queued for sync.':'Lite Mode is trimming visuals — the adaptive logic is unaffected.'}</p></div>`:''}
+      </div>
+    </div>
+  </div>`;
+}
+ 
+function Result(){
+  const r = S.lastResult;
+  if(!r) return `<div class="wrap"><p>No result yet.</p></div>`;
+  const badge = r.accuracy>=80? {t:'🟢 Strong Performer',c:'rgba(52,211,153,.16)',fg:'#6EE7B7'} : r.accuracy>=50? {t:'🟡 Average Performer',c:'rgba(251,191,36,.16)',fg:'#FCD34D'} : {t:'🔴 Needs Support',c:'rgba(251,113,133,.16)',fg:'#FDA4AF'};
+  return `<div class="wrap"><div class="result-card">
+    <div class="score-ring" style="--pct:${r.accuracy}"><div class="inner"><b>${r.correct}/${r.total}</b><span>SCORE</span></div></div>
+    <div class="perf-badge" style="background:${badge.c};color:${badge.fg};">${badge.t}</div>
+    <h3>Session Complete 🎉</h3>
+    <p style="margin-top:8px;">${r.accuracy>=80? 'Excellent work — your understanding is solid across this topic.' : r.accuracy>=50? "Good effort! You understand the basics, but a few concepts need strengthening. Let's improve them together." : "This topic needs more foundational practice — let's break it down together."}</p>
+    <div class="result-stats">
+      <div class="rs"><b>${r.accuracy}%</b><span>ACCURACY</span></div>
+      <div class="rs"><b>${r.avgTime}s</b><span>AVG TIME</span></div>
+      <div class="rs"><b>${r.avgConf}%</b><span>CONFIDENCE</span></div>
+    </div>
+    <p style="font-size:12px;color:var(--muted);">Mastery: <b style="color:#fff;">${r.masteryBefore}% → ${r.masteryAfter}%</b> · Hints used: ${r.hints} ${S.net.status!=='online'? '· <span style="color:var(--coral);font-weight:700;">'+ (S.net.status==='offline'?'saved locally, will sync':'synced in Lite Mode') +'</span>':''}</p>
+    <div style="display:flex;gap:10px;margin-top:22px;flex-wrap:wrap;justify-content:center;">
+      <button class="btn btn-primary" data-act="review-ai">🪄 Review with MalakAI</button>
+      <button class="btn btn-ghost" data-act="start-topic" data-topic="${r.topicId}">Retake Test</button>
+      <button class="btn btn-ghost" data-go="dashboard">Dashboard</button>
+    </div>
+  </div></div>`;
+}
+ 
+function Analytics(){
+  const allTopics = SUBJECTS.flatMap(s=>s.topics);
+  const accSeries=[62,65,70,68,74,79,84];
+  const timeSeries=[12,11.4,10.8,10.2,9.6,9.0,8.4];
+  return `<div class="wrap">
+    <div class="section-head" style="text-align:left;margin:0 0 20px;"><h2>Learning Analytics</h2><p>${S.net.status==='offline'? 'Showing the last cached snapshot — live charts resume once you\'re back online.':'Reflects your actual stored attempt history.'}</p></div>
+    <div class="an-grid">
+      <div class="card"><h3>Accuracy trend</h3><div class="chart-box">${accSeries.map(v=>`<div class="bar" style="height:${v}%"></div>`).join('')}</div></div>
+      <div class="card"><h3>Response time (s)</h3><div class="chart-box">${timeSeries.map(v=>`<div class="bar" style="height:${(v/13)*100}%"></div>`).join('')}</div></div>
+      <div class="card"><h3>Questions solved</h3><div class="chart-box">${allTopics.map(t=>`<div class="bar" style="height:${Math.min(100,t.solved*2.4)}%"></div>`).join('')}</div></div>
+    </div>
+    <div class="card">
+      <h3>Topic mastery</h3>
+      ${allTopics.map(t=>{const cls=t.mastery>=75?'hi':t.mastery>=50?'mid':'lo';return `<div class="mrow"><div class="name">${t.name}</div><div class="bar-track"><div class="bar-fill ${cls}" style="width:${t.mastery}%"></div></div><div class="pct">${t.mastery}%</div></div>`}).join('')}
+    </div>
+    <div class="dgrid" style="margin-top:18px;">
+      <div class="card">
+        <h3>🧠 Learning insights</h3>
+        <p><b style="color:#fff;">What you're doing well:</b> You solve single-step problems quickly and independently.</p>
+        <p style="margin-top:10px;"><b style="color:#fff;">What needs attention:</b> Multi-step problems take noticeably longer.</p>
+        <p style="margin-top:10px;"><b style="color:#fff;">Recommended action:</b> Complete 3 medium-difficulty multi-step problems.</p>
+      </div>
+      <div class="card">
+        <h3>📶 Resilience log</h3>
+        <p style="font-size:13px;">Offline attempts queued this session: <b style="color:#fff;">${S.syncQueue.length}</b></p>
+        <p style="font-size:13px;margin-top:8px;">Current mode: <b style="color:#fff;">${S.net.label}</b></p>
+        <p style="font-size:11.5px;color:var(--dim);margin-top:10px;">All analytics above are computed from on-device data — no server call required to view them.</p>
+      </div>
+    </div>
+  </div>`;
+}
+ 
+function Profile(){
+  const allTopics = SUBJECTS.flatMap(s=>s.topics);
+  const strong=[...allTopics].sort((a,b)=>b.mastery-a.mastery).slice(0,2);
+  const weak=[...allTopics].sort((a,b)=>a.mastery-b.mastery).slice(0,2);
+  return `<div class="wrap"><div class="dgrid">
+    <div class="card">
+      <h3>Profile</h3>
+      <p><b style="color:#fff;">Name:</b> ${S.user.name}</p>
+      <p style="margin-top:6px;"><b style="color:#fff;">Email:</b> ${S.user.email}</p>
+      <p style="margin-top:6px;"><b style="color:#fff;">Preferred explanation format:</b> Step-by-step with real-life examples</p>
+      <div class="reco-card" style="margin-top:16px;"><h4>📶 Offline packs</h4><p>All ${allTopics.length} topics are cached on this device for offline learning.</p></div>
+    </div>
+    <div>
+      ${StreakCard()}
+      <div class="card" style="margin-top:16px;">
+        <h3>Strengths &amp; gaps</h3>
+        <p><b style="color:#fff;">Strong topics:</b> ${strong.map(t=>t.name).join(', ')}</p>
+        <p style="margin-top:8px;"><b style="color:#fff;">Needs practice:</b> ${weak.map(t=>t.name).join(', ')}</p>
+      </div>
+    </div>
+  </div></div>`;
+}
+ 
+/* ---------------------- 13. MALAKAI MODAL ---------------------- */
+function MalakModal(){
+  const a=S.malak;
+  return `<div class="malak-overlay open" id="malakOverlay">
+    <div class="malak-modal">
+      <div class="malak-head">
+        <div class="malak-avatar">M</div>
+        <div class="info"><b>MalakAI</b><span>${S.net.status==='online'?'Online — ready to help':'Offline — cached help only'}</span></div>
+        <button class="close" data-act="close-malak">✕</button>
+      </div>
+      <div class="malak-body" id="malakBody">
+        ${a.transcript.map(m=>MsgBubble(m)).join('')}
+        ${a.typing? `<div class="typing"><span></span><span></span><span></span></div>`:''}
+      </div>
+      <div class="malak-chips">
+        <button class="chip" data-quick="Explain how to solve this kind of question step by step.">Explain this question</button>
+        <button class="chip" data-quick="Give me a hint without the full answer.">Give me a hint</button>
+        <button class="chip" data-quick="Explain a coding concept I'm confused about: functions vs loops.">Coding concept</button>
+        <button class="chip" data-quick="Help me with a math doubt I have.">Math doubt</button>
+      </div>
+      <div class="malak-foot">
+        <input id="malakInput" type="text" placeholder="Ask MalakAI anything — code, math, or general…" ${a.typing?'disabled':''}/>
+        <button class="malak-send" id="malakSendBtn" ${a.typing?'disabled':''}>➤</button>
+      </div>
+    </div>
+  </div>`;
+}
+function MsgBubble(m){
+  return `<div class="msg ${m.role==='ai'?'ai':'user'}">${MalakAI.escape(m.text).replace(/\n/g,'<br>')}</div>`;
+}
+ 
+/* ---------------------- 14. SESSION / LEARNING FLOW ---------------------- */
+function startTopic(topicId){
+  const topic = findTopic(topicId);
+  const startDiff = topic.mastery>=75?'hard':topic.mastery>=45?'medium':'easy';
+  const total = 5;
+  S.session = {
+    topic, difficulty:startDiff, qIndex:0, total,
+    attempts:[], log:[{t:'now',text:'Session started · initial difficulty set from prior mastery.'}],
+    liveMastery: topic.mastery, masteryBefore: topic.mastery,
+    hintLevel:0, hint:null, selected:null, answered:false, confidence:50,
+    attemptNumber:1, tStart:Date.now(), reactionLine:'',
+  };
+  loadQuestion();
+  go('learn');
+}
+function pickQuestion(topicId, difficulty){
+  const pool = BANK[topicId] && BANK[topicId][difficulty] ? BANK[topicId][difficulty] : (BANK[topicId].easy||[]);
+  return pool[Math.floor(Math.random()*pool.length)];
+}
+function loadQuestion(){
+  const sess=S.session;
+  sess.currentQ = pickQuestion(sess.topic.id, sess.difficulty);
+  sess.selected=null; sess.answered=false; sess.hint=null; sess.hintLevel=0; sess.attemptNumber=1; sess.confidence=50;
+  sess.tStart=Date.now();
+}
+function selectOption(i){
+  if(S.session.answered) return;
+  S.session.selected=i;
+  render();
+}
+function submitAnswer(){
+  const sess=S.session, q=sess.currentQ;
+  if(sess.selected==null) return;
+  const time = Math.max(1, Math.round((Date.now()-sess.tStart)/1000));
+  const correct = sess.selected===q.a;
+  const attempt = { q, selected:sess.selected, correct, time, attemptNumber:sess.attemptNumber, hintUsed: sess.hintLevel>0, hintLevel:sess.hintLevel, confidence:sess.confidence };
+  sess.attempts.push(attempt);
+  sess.answered=true; sess.lastCorrect=correct; sess.lastTime=time;
+  sess.reactionLine = Reactions.pick(correct? Reactions.correct : Reactions.wrong);
+  sess.masteryBefore = sess.liveMastery;
+  sess.liveMastery = Engine.computeMastery(sess.topic, sess);
+ 
+  const decision = Engine.nextDifficulty(sess.difficulty, attempt, Engine.struggleScore(sess));
+  sess.log.push({t:time+'s', text:`Answer analyzed: ${correct?'correct':'incorrect'} in ${time}s.`});
+  sess.log.push({t:'—', text:`Struggle score recalculated: ${Engine.struggleScore(sess)}/100.`});
+  sess.log.push({t:'—', text:`Mastery updated: ${sess.masteryBefore}% → ${sess.liveMastery}%.`});
+  sess.log.push({t:'—', text: decision.reason});
+  sess.pendingDifficulty = decision.level;
+  sess.topic.mastery = sess.liveMastery;
+ 
+  S.xp += correct?15:4;
+  S.todayCount++;
+ 
+  if(S.net.status==='offline'){
+    Net.queueAttempt({topic:sess.topic.id, q:q.q, correct, time});
+    toast('💾 Saved locally — will sync when you\'re back online.', 2500);
+  }
+  render();
+  requestAnimationFrame(()=>{
+    Reactions.trigger(correct, document.getElementById('qcard'));
+    const pop=document.getElementById('xpPop'); if(pop) setTimeout(()=>pop.remove(),1150);
+  });
+ 
+  if(!S.goalCelebrated && S.todayCount>=S.dailyGoal){
+    S.goalCelebrated = true;
+    S.streakDays[S.streakDays.length-1]=true;
+    S.streak++;
+    setTimeout(()=>{ Confetti.burst(0.25); toast('🏆 Daily goal complete! Streak now '+S.streak+' days.', 5500, true); }, 500);
+  }
+}
+function useHint(){
+  const sess=S.session;
+  if(sess.answered) return;
+  if(S.net.status==='offline' && sess.hintLevel>=3){ toast('Full solution needs a sync — try again once online, or keep attempting locally.',3000); return; }
+  sess.hintLevel = Math.min(3, sess.hintLevel+1);
+  sess.hint = Engine.hintText(sess.topic, sess.currentQ, sess.hintLevel);
+  sess.attemptNumber++;
+  sess.log.push({t:'hint', text:`Hint level ${sess.hintLevel} requested (served from cached explanation bank — works offline).`});
+  render();
+}
+function nextQuestion(){
+  const sess=S.session;
+  sess.difficulty = sess.pendingDifficulty||sess.difficulty;
+  sess.qIndex++;
+  if(sess.qIndex>=sess.total){ finishSession(); return; }
+  loadQuestion();
+  render();
+}
+function finishSession(){
+  const sess=S.session;
+  const correct = sess.attempts.filter(a=>a.correct).length;
+  const total = sess.attempts.length;
+  const avgTime = total? Math.round((sess.attempts.reduce((a,b)=>a+b.time,0)/total)*10)/10 : 0;
+  const avgConf = total? Math.round(sess.attempts.reduce((a,b)=>a+b.confidence,0)/total) : 0;
+  const hints = sess.attempts.filter(a=>a.hintUsed).length;
+  S.lastResult = {
+    topicId: sess.topic.id, correct, total, accuracy: total? Math.round((correct/total)*100):0,
+    avgTime, avgConf, hints, masteryBefore: sess.masteryBefore, masteryAfter: sess.liveMastery,
+  };
+  S._lastSession = sess;
+  S.session=null;
+  go('result');
+  if(S.lastResult.accuracy>=80) setTimeout(()=>Confetti.burst(0.3),300);
+}
+ 
+/* ---------------------- 15. DEMO MODE ---------------------- */
+function runGuidedDemo(){
+  S.user.name='Alex';
+  startTopic('algebra');
+  toast('▶️ Guided demo started — watch the AI Decision Engine panel on the right.', 4000);
+}
+function runHazardDemo(){
+  if(!S.session){ startTopic( (SUBJECTS.flatMap(s=>s.topics))[1].id ); }
+  toast('⚡ Simulating a dropped connection for 8 seconds…', 3000);
+  Net.set('offline');
+  setTimeout(()=>{ Net.set('auto'); }, 8000);
+}
+ 
+/* ---------------------- 16. EVENT WIRING ---------------------- */
+function wireEvents(){
+  document.querySelectorAll('[data-go]').forEach(el=>el.addEventListener('click',()=>go(el.dataset.go)));
+  document.querySelectorAll('[data-authtab]').forEach(el=>el.addEventListener('click',()=>{S.authTab=el.dataset.authtab;render();}));
+  document.querySelectorAll('[data-act]').forEach(el=>el.addEventListener('click',(e)=>{
+    const act=el.dataset.act;
+    if(act==='demo') runGuidedDemo();
+    else if(act==='hazard-demo') runHazardDemo();
+    else if(act==='do-auth'){ const n=document.getElementById('authName'); if(n) S.user.name=n.value||S.user.name; go('dashboard'); toast('Welcome, '+S.user.name+' 👋',2500); }
+    else if(act==='start-topic') startTopic(el.dataset.topic);
+    else if(act==='submit') submitAnswer();
+    else if(act==='hint') useHint();
+    else if(act==='next') nextQuestion();
+    else if(act==='review-ai') MalakAI.quickReview();
+    else if(act==='close-malak'){ MalakAI.close(); }
+  }));
+  document.querySelectorAll('[data-opt]').forEach(el=>el.addEventListener('click',()=>selectOption(parseInt(el.dataset.opt))));
+  const conf=document.getElementById('confSlider');
+  if(conf) conf.addEventListener('input',(e)=>{ S.session.confidence=parseInt(e.target.value); document.querySelector('.conf-wrap label span:last-child').textContent=e.target.value+'%'; });
+  const pillBtn=document.getElementById('connPillBtn');
+  if(pillBtn) pillBtn.addEventListener('click',(e)=>{ e.stopPropagation(); S._connMenuOpen=!S._connMenuOpen; render(); });
+  document.querySelectorAll('[data-net]').forEach(el=>el.addEventListener('click',(e)=>{ e.stopPropagation(); Net.set(el.dataset.net); S._connMenuOpen=false; }));
+  document.addEventListener('click',()=>{ if(S._connMenuOpen){ S._connMenuOpen=false; render(); } }, {once:true});
+ 
+  const fab=document.getElementById('malakFab');
+  if(fab) fab.addEventListener('click', ()=>MalakAI.open());
+  document.querySelectorAll('[data-quick]').forEach(el=>el.addEventListener('click',()=>MalakAI.send(el.dataset.quick)));
+  const sendBtn=document.getElementById('malakSendBtn');
+  const inputEl=document.getElementById('malakInput');
+  if(sendBtn && inputEl){
+    const doSend=()=>{ const v=inputEl.value; if(!v.trim()) return; inputEl.value=''; MalakAI.send(v); };
+    sendBtn.addEventListener('click', doSend);
+    inputEl.addEventListener('keydown',(e)=>{ if(e.key==='Enter'){ doSend(); } });
+    inputEl.addEventListener('focus',()=>{S._malakFocused=true;});
+    inputEl.addEventListener('blur',()=>{S._malakFocused=false;});
+  }
+}
+ 
+/* ---------------------- 17. BOOT ---------------------- */
+Net.init();
+BgField.init();
+render();
+</script>
+</body>
+</html>
+ 
